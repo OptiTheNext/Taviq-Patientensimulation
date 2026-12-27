@@ -42,6 +42,7 @@ def test_session_to_dict_exposes_role_status_but_not_tokens(taviq_module):
         "name": "Reanimation",
         "description": "Testfall",
         "monitor_type": "lb15",
+        "skip_pager": False,
         "created_at": "2026-11-10T12:00:00+00:00",
         "roles": {
             "instructor": {"token": "secret-instructor-token"},
@@ -56,6 +57,7 @@ def test_session_to_dict_exposes_role_status_but_not_tokens(taviq_module):
         "name": "Reanimation",
         "description": "Testfall",
         "monitor_type": "lb15",
+        "skip_pager": False,
         "created_at": "2026-11-10T12:00:00+00:00",
         "instructor": True,
         "monitor": False,

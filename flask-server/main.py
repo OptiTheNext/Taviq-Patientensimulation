@@ -219,6 +219,7 @@ def session_to_dict(session):
         "name": session["name"],
         "description": session["description"],
         "monitor_type": session.get("monitor_type", "lb15"),
+        "skip_pager": bool(session.get("skip_pager", False)),
         "created_at": session["created_at"],
         "instructor": session["roles"]["instructor"] is not None,
         "monitor": session["roles"]["monitor"] is not None,
@@ -1028,6 +1029,7 @@ def create_session():
     name = str(data.get("name", "")).strip()
     description = str(data.get("description", "")).strip()
     monitor_type = str(data.get("monitor_type", "lb15")).strip().lower()
+    skip_pager = data.get("skip_pager") is True
     initial_state = {
         "spo2SensorConnected": False,
         "visibility": {
@@ -1083,6 +1085,7 @@ def create_session():
         "name": name,
         "description": description,
         "monitor_type": monitor_type,
+        "skip_pager": skip_pager,
         "template_id": template_id if template_id not in (None, "") else None,
         "created_at": datetime.now(timezone.utc).isoformat(),
 
@@ -1093,13 +1096,13 @@ def create_session():
 
         # PAGER-STATUS
         "pager": {
-            "phase": "waiting",
+            "phase": "monitor" if skip_pager else "waiting",
             "message": "",
             "alert_id": None
         },
 
         # SIMULATIONSTIMER
-        "timer_started_at": None,
+        "timer_started_at": current_time() if skip_pager else None,
 
         # GESPEICHERTER SIMULATIONSSTAND
         # Enthält unter anderem Kurven- und Vitalwertsichtbarkeit.
@@ -1247,7 +1250,8 @@ def join_session(session_id):
         "token": token,
         "session_id": session_id,
         "role": role,
-        "monitor_type": session.get("monitor_type", "lb15")
+        "monitor_type": session.get("monitor_type", "lb15"),
+        "skip_pager": bool(session.get("skip_pager", False))
     })
     # Die Auswertung wird per Seitenaufruf geöffnet und kann daher keinen
     # Token im Body mitsenden. Kein "Secure": TAVIQ läuft im LAN über HTTP.
@@ -1500,11 +1504,13 @@ def lb15_session(session_id):
     with sessions_lock:
         if session_id not in sessions:
             return "Simulation nicht gefunden.", 404
+        skip_pager = bool(sessions[session_id].get("skip_pager", False))
 
     return render_template(
         "lb15.html",
         session_id=session_id,
-        session_role="monitor"
+        session_role="monitor",
+        skip_pager=skip_pager
     )
 
 
@@ -1518,11 +1524,13 @@ def k3_session(session_id):
     with sessions_lock:
         if session_id not in sessions:
             return "Simulation nicht gefunden.", 404
+        skip_pager = bool(sessions[session_id].get("skip_pager", False))
 
     return render_template(
         "k3.html",
         session_id=session_id,
-        session_role="monitor"
+        session_role="monitor",
+        skip_pager=skip_pager
     )
 
 
