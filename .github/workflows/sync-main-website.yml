@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   sync:
+    if: github.repository == 'OptiTheNext/Taviq-Patientensimulation'
     name: Merge main into website branch
     runs-on: ubuntu-latest
     steps:

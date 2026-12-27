@@ -1,0 +1,33 @@
+name: Sync upstream TAVIQ main
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'OptiTheNext/Taviq-Webservice'
+    name: Merge upstream main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out website repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream and push
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/OptiTheNext/Taviq-Patientensimulation.git
+          git fetch upstream main
+          git merge --no-edit upstream/main
+          git push origin HEAD:main
