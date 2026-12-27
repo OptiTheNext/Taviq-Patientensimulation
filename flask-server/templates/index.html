@@ -323,6 +323,27 @@
                 <p class="case-template-help">
                     <span data-i18n-key="home.messages.participantsAreConnectedDirectlyToThisMonitorViewWhenTheyJoin">Teilnehmende werden beim Beitritt direkt mit dieser Monitoransicht verbunden.</span>
                 </p>
+                <label class="skip-pager-setting" for="skip-pager">
+                    <span class="skip-pager-setting-copy">
+                        <strong data-i18n-key="home.content.skipPagerAtStart">Pageransicht beim Start überspringen</strong>
+                        <span data-i18n-key="home.content.startMonitorOff">Monitor startet ausgeschaltet</span>
+                    </span>
+                    <span class="skip-pager-switch">
+                        <input
+                            type="checkbox"
+                            id="skip-pager"
+                            name="skip_pager"
+                            role="switch"
+                            aria-describedby="skip-pager-help"
+                        >
+                        <span class="skip-pager-switch-track" aria-hidden="true">
+                            <span class="skip-pager-switch-thumb"></span>
+                        </span>
+                    </span>
+                </label>
+                <span id="skip-pager-help" class="skip-pager-setting-description" data-i18n-key="home.messages.skipPagerAtStartHelp">
+                    Beim Beitritt wird direkt die Monitoransicht geöffnet.
+                </span>
             </div>
 
             <div class="modal-actions">

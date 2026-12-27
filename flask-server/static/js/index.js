@@ -1009,7 +1009,8 @@ createForm.addEventListener("submit", async event => {
         const payload = {
             name,
             description,
-            monitor_type: document.getElementById("monitor-type")?.value || "lb15"
+            monitor_type: document.getElementById("monitor-type")?.value || "lb15",
+            skip_pager: document.getElementById("skip-pager")?.checked === true
         };
         if (selectedCaseTemplateId) {
             payload.template_id = selectedCaseTemplateId;

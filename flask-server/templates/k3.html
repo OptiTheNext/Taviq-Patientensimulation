@@ -734,7 +734,8 @@
 <script>
     window.SIMULATION_SESSION = {
         id: {{ session_id | default(None) | tojson }},
-        role: {{ session_role | default(None) | tojson }}
+        role: {{ session_role | default(None) | tojson }},
+        skip_pager: {{ skip_pager | default(false) | tojson }}
     };
 </script>
 

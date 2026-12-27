@@ -177,6 +177,32 @@ def test_create_session_and_list_sessions(client, taviq_module):
     assert listed.get_json() == [created]
 
 
+def test_create_session_can_skip_pager_and_start_monitor_off(client, taviq_module):
+    response = client.post(
+        "/api/sessions",
+        json={
+            "name": "Direkt zum Monitor",
+            "monitor_type": "lb15",
+            "skip_pager": True,
+        },
+    )
+
+    assert response.status_code == 201
+    created = response.get_json()
+    assert created["skip_pager"] is True
+
+    session = taviq_module.sessions[created["id"]]
+    assert session["pager"]["phase"] == "monitor"
+    assert session["timer_started_at"] is not None
+
+    joined = client.post(
+        f"/api/sessions/{created['id']}/join",
+        json={"role": "monitor"},
+    )
+    assert joined.status_code == 200
+    assert joined.get_json()["skip_pager"] is True
+
+
 def test_create_session_persists_selected_monitor_and_validates_it(client):
     created_response = client.post(
         "/api/sessions",

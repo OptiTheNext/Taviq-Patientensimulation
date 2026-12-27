@@ -289,7 +289,12 @@ function updateResuscitationRhythm(pathologies) {
        ALLGEMEINE ZUSTÄNDE
     ===================================== */
 
-    let monitorIsOn = true;
+    const sessionConfig = window.SIMULATION_SESSION;
+    let monitorIsOn = !(
+        sessionConfig &&
+        sessionConfig.role === "monitor" &&
+        sessionConfig.skip_pager === true
+    );
 
     // =====================================
     // SIMULATION PAUSIEREN: ZEIT UND TIMER
@@ -5909,8 +5914,6 @@ const leadRows = hasChestLeads
        SOCKET.IO – SIMULATION EMPFANGEN
     ===================================== */
 
-    const sessionConfig = window.SIMULATION_SESSION;
-
     if (
         sessionConfig &&
         sessionConfig.id &&
@@ -6322,16 +6325,22 @@ if (data.ecgPathologies) {
 
     evaluateLimitAlarms();
 
-    // Monitorrolle startet zunächst auf dem Pager
-    if (
-        sessionConfig &&
-        sessionConfig.role === "monitor" &&
-        pagerScreen &&
-        lb15Device
-    ) {
-
-        pagerScreen.style.display = "flex";
-        lb15Device.style.display = "none";
+    if (sessionConfig && sessionConfig.role === "monitor") {
+        if (sessionConfig.skip_pager === true) {
+            if (pagerScreen) pagerScreen.style.display = "none";
+            if (lb15Device) lb15Device.style.display = "";
+            if (display) display.classList.add("display-off");
+            if (powerButton) {
+                powerButton.classList.remove("power-active");
+                powerButton.textContent = t("monitor.status.powerOff");
+            }
+            if (displayMessage) displayMessage.textContent = t("monitor.status.monitorOff");
+            monitorIsOn = false;
+            if (window.LB15Audio) window.LB15Audio.setMonitorOn(false);
+        } else if (pagerScreen && lb15Device) {
+            pagerScreen.style.display = "flex";
+            lb15Device.style.display = "none";
+        }
     }
 
     window.setInterval(updateClock, 1000);
