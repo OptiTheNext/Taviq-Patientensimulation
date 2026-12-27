@@ -1,0 +1,41 @@
+name: Sync main to website branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-main-website
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge main into website branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge and push
+        env:
+          TARGET_BRANCH: optithenext-main-website
+        run: |
+          set -euo pipefail
+          git fetch origin main
+
+          if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null; then
+            git fetch origin "$TARGET_BRANCH"
+            git switch --create "$TARGET_BRANCH" --track "origin/$TARGET_BRANCH"
+          else
+            git switch --create "$TARGET_BRANCH" origin/main
+          fi
+
+          git merge --no-edit origin/main
+          git push origin "HEAD:$TARGET_BRANCH"
