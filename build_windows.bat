@@ -76,7 +76,7 @@ if not exist "%VENV_PIP_LICENSES%" (
 if errorlevel 1 goto :error
 
 echo Installiere PyInstaller fuer den Windows-Build ...
-"%VENV_PY%" -m pip --isolated install "pyinstaller>=6.10,<7"
+"%VENV_PY%" -m pip --isolated install -r requirements-build.txt
 if errorlevel 1 goto :error
 
 echo.

@@ -1,0 +1,2 @@
+# Build-Werkzeuge für die Windows- und macOS-Desktop-Builds.
+pyinstaller>=6.10,<7

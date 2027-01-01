@@ -22,10 +22,10 @@ jobs:
 
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Python 3.12 einrichten
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
@@ -50,20 +50,22 @@ jobs:
 
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Python 3.12 einrichten
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
 
       - name: Build-Abhängigkeiten installieren
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install "pyinstaller>=6.10,<7"
+          python -m pip install -r requirements-build.txt
 
       - name: Portable Einzel-EXE erstellen
         shell: cmd
@@ -84,7 +86,7 @@ jobs:
             desktop_launcher.py
 
       - name: Build-Artefakt hochladen
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: TAVIQ-Windows-portable
           path: dist/TAVIQ.exe
@@ -113,16 +115,17 @@ jobs:
 
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Python 3.12 einrichten
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: |
             requirements.txt
             requirements-license.txt
+            requirements-build.txt
 
       - name: Build-Umgebung erstellen und Abhängigkeiten installieren
         run: |
@@ -143,7 +146,7 @@ jobs:
             --output-file=flask-server/static/data/third_party_licenses.json
 
       - name: PyInstaller installieren
-        run: .build-venv-macos/bin/python -m pip install "pyinstaller>=6.10,<7"
+        run: .build-venv-macos/bin/python -m pip install -r requirements-build.txt
 
       - name: macOS-App-Symbol erstellen
         shell: bash
@@ -200,7 +203,7 @@ jobs:
         run: ditto -c -k --sequesterRsrc --keepParent dist/TAVIQ.app "dist/TAVIQ-${{ matrix.architecture }}.zip"
 
       - name: macOS-Build-Artefakt hochladen
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.artifact }}
           path: dist/TAVIQ-${{ matrix.architecture }}.zip
