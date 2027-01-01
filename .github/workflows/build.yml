@@ -1,11 +1,18 @@
 name: TAVIQ – Tests und Multi-Plattform-Build
 
 on:
-  # Automatischer Build ausschließlich nach Veröffentlichung eines GitHub-Releases.
-  release:
-    types: [published]
+  # Automatischer Draft-Release-Build bei Push eines Versions-Tags (z. B. v1.2.0).
+  push:
+    tags:
+      - "v[0-9]*"
+      - "V[0-9]*"
   # Optionaler manueller Start über den Actions-Reiter.
   workflow_dispatch:
+    inputs:
+      scan_virustotal:
+        description: "Build-Artefakte mit VirusTotal prüfen (lädt Dateien öffentlich hoch)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -93,11 +100,11 @@ jobs:
 
   # macOS-Runner sind in privaten Repositories kostenpflichtig bzw. werden
   # auf das enthaltene Actions-Kontingent angerechnet. Deshalb laufen diese
-  # Builds nur manuell (workflow_dispatch) oder bei Versions-Tags (v*).
+  # Builds nur manuell (workflow_dispatch) oder bei Versions-Tags (v1.2.3).
   build-macos:
     name: macOS-App bauen (${{ matrix.architecture }})
     needs: tests
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -208,25 +215,168 @@ jobs:
           retention-days: 14
 
   publish-release:
-    name: Release-Artefakte veröffentlichen
+    name: Draft-Release erstellen und Artefakte anhängen
     needs: [build-windows, build-macos]
-    if: github.event_name == 'release' && github.event.action == 'published'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      release_id: ${{ steps.upload.outputs.release_id }}
 
     steps:
-      - name: Build-Artefakte herunterladen und an Release anhängen
+      - name: Build-Artefakte herunterladen und an Draft-Release anhängen
+        id: upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          gh run download "$GITHUB_RUN_ID" --dir release-assets
-          mapfile -d '' assets < <(find release-assets -type f -print0)
+          gh run download "$GITHUB_RUN_ID" \
+            -n TAVIQ-Windows-portable \
+            -n TAVIQ-macOS-Apple-Silicon \
+            -n TAVIQ-macOS-Intel \
+            --dir release-assets
+          mapfile -d '' assets < <(find release-assets -type f -print0 | sort -z)
           if [[ "${#assets[@]}" -eq 0 ]]; then
             echo "Keine Build-Artefakte zum Veröffentlichen gefunden." >&2
             exit 1
           fi
+          for fpath in "${assets[@]}"; do
+            printf "%s  %s\n" "$(sha256sum "$fpath" | awk '{print $1}')" "$(basename "$fpath")"
+          done > release-assets/SHA256SUMS.txt
+          assets+=("release-assets/SHA256SUMS.txt")
+          if gh release view "$GITHUB_REF_NAME" --json isDraft,body > release.json 2> release-view.err; then
+            is_draft="$(jq -r '.isDraft' release.json)"
+            if [[ "$is_draft" != "true" ]]; then
+              echo "Release $GITHUB_REF_NAME ist bereits veröffentlicht; Überschreiben abgebrochen." >&2
+              exit 1
+            fi
+            # Entfernt alte VT-Links, falls ein erneuter Lauf den Scan überspringt (kein VT_API_KEY).
+            python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          body = json.loads(Path("release.json").read_text(encoding="utf-8")).get("body") or ""
+          pattern = re.compile(
+              r"\r?\n?<!-- ghaction-virustotal:files:start -->.*?<!-- ghaction-virustotal:files:end -->\r?\n?",
+              re.DOTALL,
+          )
+          cleaned = pattern.sub("\n", body).strip()
+          if cleaned != body.strip():
+              Path("cleaned-release-notes.md").write_text(cleaned + ("\n" if cleaned else ""), encoding="utf-8")
+          PY
+            if [[ -f cleaned-release-notes.md ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file cleaned-release-notes.md
+            fi
+          else
+            if ! grep -qiF "release not found" release-view.err; then
+              echo "Release $GITHUB_REF_NAME konnte nicht abgefragt werden:" >&2
+              cat release-view.err >&2
+              exit 1
+            fi
+            gh release create "$GITHUB_REF_NAME" \
+              --draft \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi
           gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          release_id="$(gh release view "$GITHUB_REF_NAME" --json databaseId -q .databaseId)"
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+
+  scan-virustotal:
+    name: VirusTotal-Prüfung und Release-Hinweise
+    needs: [build-windows, build-macos, publish-release]
+    if: >-
+      always() &&
+      needs.build-windows.result == 'success' &&
+      needs.build-macos.result == 'success' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && needs.publish-release.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.scan_virustotal)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: VirusTotal-Konfiguration prüfen
+        id: vt_config
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$VT_API_KEY" ]]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::VT_API_KEY ist nicht gesetzt; VirusTotal-Prüfung wird übersprungen."
+            {
+              echo "### VirusTotal-Prüfung"
+              echo ""
+              echo "> Übersprungen: Secret \`VT_API_KEY\` ist nicht gesetzt."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build-Artefakte herunterladen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh run download "$GITHUB_RUN_ID" \
+            -n TAVIQ-Windows-portable \
+            -n TAVIQ-macOS-Apple-Silicon \
+            -n TAVIQ-macOS-Intel \
+            --dir release-assets
+
+      - name: SHA-256-Prüfsummen in Zusammenfassung schreiben
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### SHA-256-Prüfsummen"
+            echo ""
+            echo "| Datei | SHA-256 |"
+            echo "|---|---|"
+            find release-assets -type f | sort | while read -r fpath; do
+              echo "| \`$(basename "$fpath")\` | \`$(sha256sum "$fpath" | awk '{print $1}')\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Draft-Release-Artefakte mit VirusTotal prüfen
+        if: steps.vt_config.outputs.has_key == 'true' && github.event_name == 'push'
+        uses: crazy-max/ghaction-virustotal@f1336121fcf007c1be06694d681d6ed959ed2ac4 # v5.1.0
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          release_id: ${{ needs.publish-release.outputs.release_id }}
+          files: |
+            ^TAVIQ\.exe$
+            ^TAVIQ-.*\.zip$
+          reuse_existing_report: true
+          request_rate: 4
+          summary: true
+          update_release_body: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Manuelle Build-Artefakte mit VirusTotal prüfen
+        if: steps.vt_config.outputs.has_key == 'true' && github.event_name == 'workflow_dispatch'
+        uses: crazy-max/ghaction-virustotal@f1336121fcf007c1be06694d681d6ed959ed2ac4 # v5.1.0
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          files: |
+            release-assets/**/TAVIQ.exe
+            release-assets/**/TAVIQ-*.zip
+          reuse_existing_report: true
+          request_rate: 4
+          summary: true
+          update_release_body: false
+          github_token: ${{ secrets.GITHUB_TOKEN }}

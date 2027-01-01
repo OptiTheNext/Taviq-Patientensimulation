@@ -4,6 +4,8 @@
 - [macOS-App](MACOS-README.md)
 - [Portable Windows-App](PORTABLE_APP_README.md)
 - [Automatisierte Tests](TESTING.md)
+- [Releases erstellen](RELEASE.md)
+- [VirusTotal-Prüfung für Releases](VIRUSTOTAL.md)
 
 Projektweite Richtlinien liegen bewusst im Repository-Hauptverzeichnis, damit GitHub sie
 automatisch erkennt: [`SECURITY.md`](../SECURITY.md) und
