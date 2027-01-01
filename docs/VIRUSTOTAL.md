@@ -21,7 +21,8 @@ Release bereitgestellt.
 
 ## Ablauf im Release-Workflow
 
-- **Auslöser:** Läuft automatisch beim Push eines Versions-Tags (`v*` bzw. `V*`).
+- **Auslöser:** Läuft automatisch beim Push eines Versions-Tags (z. B. `v1.2.3`;
+  Schritt-für-Schritt-Anleitung in [RELEASE.md](RELEASE.md)).
   `publish-release` legt dafür zuerst ein **Draft-Release** mit den drei
   Build-Artefakten und `SHA256SUMS.txt` an; anschließend ergänzt
   `scan-virustotal` die VirusTotal-Links direkt im Draft. Erst nach eigener
@@ -50,5 +51,6 @@ erfahrungsgemäß gelegentlich Fehlalarme:
   ohne das Release allein wegen einzelner Fehlalarme abzubrechen.
 - Bei auffälligen Treffern sollten alle betroffenen Scanner-Namen im
   verlinkten VirusTotal-Bericht geprüft, das Artefakt lokal über
-  `SHA256SUMS.txt` verifiziert und Sicherheitsmeldungen gemäß
+  `SHA256SUMS.txt` verifiziert (siehe
+  [RELEASE.md – Downloads prüfen](RELEASE.md#downloads-prüfen)) und Sicherheitsmeldungen gemäß
   [`SECURITY.md`](../SECURITY.md) behandelt werden.

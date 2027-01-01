@@ -195,7 +195,9 @@ TAVIQ ist ausschließlich für Training und Simulation vorgesehen.
 Für zusätzliche Transparenz werden SHA-256-Prüfsummen (`SHA256SUMS.txt`) und
 VirusTotal-Links direkt bei jedem
 [GitHub-Release](https://github.com/OptiTheNext/Taviq-Patientensimulation/releases/latest)
-veröffentlicht. Hinweise zur Einrichtung und zu Fehlalarmen stehen in
+veröffentlicht. Zur Prüfung heruntergeladener Dateien siehe
+[`docs/RELEASE.md`](docs/RELEASE.md#downloads-prüfen), Hinweise zur
+Einrichtung und zu Fehlalarmen stehen in
 [`docs/VIRUSTOTAL.md`](docs/VIRUSTOTAL.md).
 
 Die Bezeichnungen Taviq LB15 und Taviq K3 stehen für simulierte
