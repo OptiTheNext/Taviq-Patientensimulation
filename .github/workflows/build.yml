@@ -57,7 +57,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
 
       - name: Build-Abhängigkeiten installieren
         run: |
@@ -123,6 +125,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-license.txt
+            requirements-build.txt
 
       - name: Build-Umgebung erstellen und Abhängigkeiten installieren
         run: |

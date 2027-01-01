@@ -49,7 +49,7 @@ mkdir -p "flask-server/static/data"
   --output-file="flask-server/static/data/third_party_licenses.json"
 
 say "Installiere PyInstaller ..."
-"$PYTHON" -m pip install "pyinstaller>=6.10,<7"
+"$PYTHON" -m pip install -r requirements-build.txt
 "$PYTHON" -m PyInstaller --version
 
 # macOS verwendet .icns statt der Windows-.ico-Datei.
