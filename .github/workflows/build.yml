@@ -229,6 +229,7 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
@@ -247,7 +248,30 @@ jobs:
             printf "%s  %s\n" "$(sha256sum "$fpath" | awk '{print $1}')" "$(basename "$fpath")"
           done > release-assets/SHA256SUMS.txt
           assets+=("release-assets/SHA256SUMS.txt")
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          if gh release view "$GITHUB_REF_NAME" --json isDraft,body > release.json 2>/dev/null; then
+            is_draft="$(jq -r '.isDraft' release.json)"
+            if [[ "$is_draft" != "true" ]]; then
+              echo "Release $GITHUB_REF_NAME ist bereits veröffentlicht; Überschreiben abgebrochen." >&2
+              exit 1
+            fi
+            python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          body = json.loads(Path("release.json").read_text(encoding="utf-8")).get("body") or ""
+          pattern = re.compile(
+              r"\r?\n?<!-- ghaction-virustotal:files:start -->.*?<!-- ghaction-virustotal:files:end -->\r?\n?",
+              re.DOTALL,
+          )
+          cleaned = pattern.sub("\n", body).strip()
+          if cleaned != body.strip():
+              Path("cleaned-release-notes.md").write_text(cleaned + ("\n" if cleaned else ""), encoding="utf-8")
+          PY
+            if [[ -f cleaned-release-notes.md ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file cleaned-release-notes.md
+            fi
+          else
             gh release create "$GITHUB_REF_NAME" \
               --draft \
               --title "$GITHUB_REF_NAME" \
@@ -296,6 +320,7 @@ jobs:
       - name: Build-Artefakte herunterladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
