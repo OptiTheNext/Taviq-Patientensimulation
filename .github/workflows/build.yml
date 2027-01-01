@@ -4,8 +4,8 @@ on:
   # Automatischer Draft-Release-Build bei Push eines Versions-Tags (z. B. v1.2.0).
   push:
     tags:
-      - "v*"
-      - "V*"
+      - "v[0-9]*"
+      - "V[0-9]*"
   # Optionaler manueller Start über den Actions-Reiter.
   workflow_dispatch:
     inputs:
@@ -100,7 +100,7 @@ jobs:
 
   # macOS-Runner sind in privaten Repositories kostenpflichtig bzw. werden
   # auf das enthaltene Actions-Kontingent angerechnet. Deshalb laufen diese
-  # Builds nur manuell (workflow_dispatch) oder bei Versions-Tags (v*).
+  # Builds nur manuell (workflow_dispatch) oder bei Versions-Tags (v1.2.3).
   build-macos:
     name: macOS-App bauen (${{ matrix.architecture }})
     needs: tests
@@ -219,6 +219,7 @@ jobs:
     needs: [build-windows, build-macos]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     outputs:
@@ -248,12 +249,13 @@ jobs:
             printf "%s  %s\n" "$(sha256sum "$fpath" | awk '{print $1}')" "$(basename "$fpath")"
           done > release-assets/SHA256SUMS.txt
           assets+=("release-assets/SHA256SUMS.txt")
-          if gh release view "$GITHUB_REF_NAME" --json isDraft,body > release.json 2>/dev/null; then
+          if gh release view "$GITHUB_REF_NAME" --json isDraft,body > release.json 2> release-view.err; then
             is_draft="$(jq -r '.isDraft' release.json)"
             if [[ "$is_draft" != "true" ]]; then
               echo "Release $GITHUB_REF_NAME ist bereits veröffentlicht; Überschreiben abgebrochen." >&2
               exit 1
             fi
+            # Entfernt alte VT-Links, falls ein erneuter Lauf den Scan überspringt (kein VT_API_KEY).
             python3 - <<'PY'
           import json
           import re
@@ -272,6 +274,11 @@ jobs:
               gh release edit "$GITHUB_REF_NAME" --notes-file cleaned-release-notes.md
             fi
           else
+            if ! grep -qiF "release not found" release-view.err; then
+              echo "Release $GITHUB_REF_NAME konnte nicht abgefragt werden:" >&2
+              cat release-view.err >&2
+              exit 1
+            fi
             gh release create "$GITHUB_REF_NAME" \
               --draft \
               --title "$GITHUB_REF_NAME" \
