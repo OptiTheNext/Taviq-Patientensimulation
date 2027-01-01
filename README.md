@@ -192,7 +192,11 @@ TAVIQ ist ausschließlich für Training und Simulation vorgesehen.
 > Gerätefunktionen sind simuliert. TAVIQ darf nicht zur Überwachung, Diagnose
 > oder Behandlung realer Patientinnen und Patienten eingesetzt werden.
 
-Für zusätzliche Transparenz: [VirusTotal-Scan der Datei ansehen](https://www.virustotal.com/gui/file/6f8bfc56480a97e5efca7017485500aa8652e6af8935d9dff83fd9045f6c31ca?nocache=1).
+Für zusätzliche Transparenz werden SHA-256-Prüfsummen (`SHA256SUMS.txt`) und
+VirusTotal-Links direkt bei jedem
+[GitHub-Release](https://github.com/OptiTheNext/Taviq-Patientensimulation/releases/latest)
+veröffentlicht. Hinweise zur Einrichtung und zu Fehlalarmen stehen in
+[`docs/VIRUSTOTAL.md`](docs/VIRUSTOTAL.md).
 
 Die Bezeichnungen Taviq LB15 und Taviq K3 stehen für simulierte
 Monitoransichten von TAVIQ.
